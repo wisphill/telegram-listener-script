@@ -10,6 +10,7 @@ import os
 import socket
 import time
 from pathlib import Path
+from typing import Optional
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -62,7 +63,7 @@ def get_updates(offset: int) -> dict:
         return json.loads(response.read().decode("utf-8"))
 
 
-def message_from_update(update: dict) -> dict | None:
+def message_from_update(update: dict) -> Optional[dict]:
     # Telegram commands can arrive as ordinary, edited, or channel messages.
     return update.get("message") or update.get("edited_message") or update.get("channel_post")
 
