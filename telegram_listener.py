@@ -63,6 +63,19 @@ def get_updates(offset: int) -> dict:
         return json.loads(response.read().decode("utf-8"))
 
 
+def send_message(chat_id: str, text: str) -> None:
+    """Send a Telegram message to the provided chat."""
+    parameters = urlencode({"chat_id": chat_id, "text": text})
+    url = f"https://api.telegram.org/bot{TOKEN}/sendMessage?{parameters}"
+    with urlopen(url, timeout=10) as response:
+        result = json.loads(response.read().decode("utf-8"))
+
+    if not result.get("ok"):
+        raise RuntimeError(f"Telegram message failed: {result}")
+
+    print(f"Telegram message sent to {chat_id}: {text}")
+
+
 def message_from_update(update: dict) -> Optional[dict]:
     # Telegram commands can arrive as ordinary, edited, or channel messages.
     return update.get("message") or update.get("edited_message") or update.get("channel_post")
@@ -102,6 +115,10 @@ def main() -> None:
                     if chat_id == str(CHAT_ID) and (command == "/wake" or command.startswith("/wake@")):
                         print("Wake command received")
                         wake()
+                        try:
+                            send_message(chat_id, "Wake-on-LAN packet sent successfully.")
+                        except (HTTPError, URLError, TimeoutError, OSError, RuntimeError, json.JSONDecodeError) as error:
+                            print(f"Failed to send wake confirmation: {error}")
 
                 if isinstance(update_id, int):
                     save_offset(offset)
