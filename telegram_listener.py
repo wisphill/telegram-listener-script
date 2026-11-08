@@ -16,6 +16,31 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 
+ROOT_DIR = Path(__file__).resolve().parent
+
+
+def load_env_file() -> None:
+    """Load environment variables from a .env in the same directory as this script."""
+    env_file = ROOT_DIR / ".env"
+    if not env_file.exists():
+        return
+
+    for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        os.environ.setdefault(key, value)
+
+
+load_env_file()
+
 TOKEN = os.getenv("TOKEN")
 CHAT_ID = os.getenv("CHAT_ID")
 OFFSET_FILE = Path("/data/tg.offset")
@@ -88,6 +113,7 @@ def main() -> None:
     offset = load_offset()
     print("Telegram listener started...")
     print(f"Using offset file: {OFFSET_FILE}")
+    print(f"Watching chat ID: {CHAT_ID}")
 
     while True:
         try:
