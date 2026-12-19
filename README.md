@@ -16,3 +16,6 @@ commands from running again. To send a wake packet manually:
 ```sh
 python wake.py
 ```
+
+For a macOS background worker, including Intel and Apple silicon setup, see
+[macos/README.md](macos/README.md).
