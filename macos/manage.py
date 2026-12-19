@@ -18,6 +18,19 @@ def launchctl(*args, check=True):
     return subprocess.run(["launchctl", *args], check=check)
 
 
+def stop_if_loaded():
+    """Stop an existing agent; a missing agent is normal on first install."""
+    service = f"gui/{os.getuid()}/{LABEL}"
+    result = subprocess.run(
+        ["launchctl", "print", service],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if result.returncode == 0:
+        launchctl("bootout", service)
+
+
 def install():
     if sys.platform != "darwin":
         raise SystemExit("Installation requires macOS.")
@@ -26,6 +39,7 @@ def install():
         raise SystemExit("Create the root .env from .env.example before installing.")
     APP.mkdir(parents=True, exist_ok=True)
     AGENT.parent.mkdir(parents=True, exist_ok=True)
+    stop_if_loaded()
     shutil.copyfile(SOURCE / "telegram_listener.py", APP / "telegram_listener.py")
     # Resolve the interpreter now: launchd has a minimal PATH. Do not use a venv
     # that may later be deleted or moved.
@@ -42,8 +56,6 @@ def install():
         "StandardErrorPath": str(APP / "listener.error.log"),
     }
     domain = f"gui/{os.getuid()}"
-    # Boot out the previous job before replacing its definition.
-    launchctl("bootout", f"{domain}/{LABEL}", check=False)
     with AGENT.open("wb") as file:
         plistlib.dump(plist, file)
     try:
@@ -56,8 +68,8 @@ def install():
 def uninstall():
     if sys.platform != "darwin":
         raise SystemExit("Uninstallation requires macOS.")
+    stop_if_loaded()
     if AGENT.exists():
-        launchctl("bootout", f"gui/{os.getuid()}/{LABEL}", check=False)
         AGENT.unlink()
     # Preserve logs and offset for a future reinstall.
     print(f"Uninstalled {LABEL}. Data retained in {APP}")
