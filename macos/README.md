@@ -51,3 +51,38 @@ Uninstall stops and removes the launch agent but preserves the installed data,
 including logs and offset, for a future reinstall. Delete
 `~/Library/Application Support/TelegramWakeListener` manually if no longer
 needed.
+
+## Connection and logs
+
+Both entry points use the worker in `macos/telegram_listener.py`. Keep that
+directory when copying the project to Termux. The worker reuses a verified
+HTTPS connection, allows 12 seconds for connection setup and 50 seconds for
+a 30-second long poll. It reconnects after transport errors. Poll retries
+use randomized exponential delays capped at 60 seconds, subject to Telegram's
+`retry_after` (30 seconds by default for 429 without a delay).
+
+New log entries include local time and UTC offset. The first two transient
+poll failures are silent. Persistent failures produce at most one warning
+every five minutes and a recovery entry. Certificate, configuration and
+rate-limit errors are reported immediately. Successful empty polls are quiet
+after the first response. Message text, tokens and chat IDs are omitted.
+
+The worker saves the offset after scheduling a wake job. It only
+retries a confirmation after connection setup failure or explicit rate
+limiting (three attempts total). An ambiguous delivery is logged instead of
+risking duplicate messages.
+
+## Wake confirmation
+
+Set `WAKE_TAILSCALE_IP` in the root .env to the target PC's Tailscale IP.
+Install the Tailscale CLI in PATH or /usr/local/bin/tailscale and enable
+Tailscale at startup on the PC. Run `make install` after configuration changes.
+
+Each /wake sends three packets 500 ms apart. Telegram receives the command
+and packet timestamps after the first successful send. With a configured IP,
+the listener starts checking for a live Tailscale pong after 15 seconds and
+repeats the burst roughly every 25 seconds (up to five bursts in two minutes).
+A reply stops further bursts and triggers an online notification. A timeout
+means the PC could not be confirmed reachable. It may still have booted.
+Commands received during an active job share its result. Without an IP only
+one burst is sent and no online status is claimed.
